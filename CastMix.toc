@@ -1,11 +1,12 @@
 ## Interface: 16001
 ## Title: CastMix
-## Notes: Switch sound presets while your fishing line is out. Type /castmix for help.
-## Version: 1.0.0
+## Notes: Set your fishing sound with /castmix. Each cast restores your previous audio when it ends.
+## Version: 1.1.0
 ## Author: Dorely
 ## X-License: MIT
 ## Category: Professions
-## IconTexture: Interface\Icons\Trade_Fishing
+## IconTexture: Interface\Icons\INV_Misc_Fish_03
 ## OptionalDeps: TheFishingLog
 ## SavedVariables: CastMixDB
 CastMix.lua
+Editor.lua

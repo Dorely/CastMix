@@ -1,9 +1,12 @@
 -- CastMix for WoW Forever. All presets use WoW's own sound controls.
+local _, Mix = ...
 local frame = CreateFrame("Frame")
-local db, cast, warned
+local db, cast, warned, preview
 local levels = { "Master", "SFX", "Music", "Ambience", "Dialog" }
 local switches = { "EnableAllSound", "EnableSFX", "EnableMusic", "EnableAmbience",
     "EnableDialog", "EnableSoundWhenGameIsInBG", "EnableErrorSpeech" }
+
+Mix.levels, Mix.switches = levels, switches
 
 local function say(text)
     print("|cff61d9c5CastMix|r  " .. text)
@@ -60,20 +63,26 @@ local function restore()
         return true
     end
     db.enabled = false
+    Mix.Refresh()
     say("Could not restore every setting. Switching paused. Try /castmix restore out of combat.")
     return false
 end
 
 local function finish()
-    cast = nil
+    cast, preview = nil, nil
     restore()
+    Mix.Refresh()
 end
 
 -- Read only. The Fishing Log remains in charge of its own settings.
-local function conflict()
+function Mix.Conflict()
     local log = _G.TheFishingLog
     local s = log and log.db and log.db.settings
-    if s and (s.loudSplash or s.muteMusicWithPole) then
+    return s and (s.loudSplash or s.muteMusicWithPole)
+end
+
+local function conflict()
+    if Mix.Conflict() then
         if not warned then
             say("Paused. In /tfl settings > Fishing, turn off Louder splash and Mute music while you hold a fishing pole.")
             warned = true
@@ -91,81 +100,117 @@ local function fishing(id)
     return base and info and base.name and base.name == info.name
 end
 
+-- A preview and a cast share one return snapshot. Never overwrite an
+-- outstanding snapshot, including one left by a failed restore.
+local function borrow(preset)
+    if db.pending or conflict() then return false end
+    local before = capture()
+    if not before then
+        say("Cannot read your audio right now. Sound left unchanged.")
+        return false
+    end
+    for key in pairs(preset) do
+        if before[key] == nil then
+            say("Cannot read " .. key .. ". Sound left unchanged.")
+            return false
+        end
+    end
+    db.pending = before
+    if apply(preset) then return true end
+    db.enabled = false
+    say("WoW did not accept the preset. Switching paused.")
+    restore()
+    Mix.Refresh()
+    return false
+end
+
+function Mix.StopPreview()
+    if not preview then return true end
+    preview = nil
+    local ok = restore()
+    Mix.Refresh()
+    return ok
+end
+
+function Mix.Preview(preset)
+    if preview then return Mix.StopPreview() end
+    if cast or db.pending then say("Finish the cast or restore your audio first.") return end
+    warned = nil
+    if not borrow(preset) then return end
+    local token = {}
+    preview = token
+    C_Timer.After(5, function()
+        if preview == token then Mix.StopPreview() end
+    end)
+    Mix.Refresh()
+end
+
 local function start(guid)
+    Mix.StopPreview()
     local token = { guid = guid }
     cast = token
     C_Timer.After(35, function() if cast == token then finish() end end)
-    if not db.enabled or not db.fishing or db.pending or conflict() then return end
-    local before = capture()
-    if not before then
-        say("Could not read the sound sliders. Skipping this cast.")
-        return
-    end
-    db.pending = db.live and before or db.regular
-    if not db.pending then return end
-    if not apply(db.fishing) then
-        db.enabled = false
-        say("WoW did not accept the fishing mix. Switching paused.")
-        restore()
-    end
+    if db.enabled and db.fishing and not db.pending then borrow(db.fishing) end
+    Mix.Refresh()
 end
 
-local function describe(label, p)
-    if not p then say(label .. " is not saved.") return end
-    local parts = {}
-    for i, name in ipairs(levels) do
-        local value = math.floor(p[name .. "Volume"] * 100 + 0.5)
-        parts[i] = name .. " " .. value .. "%" .. (p[switches[i]] == 0 and " (off)" or "")
+function Mix.State()
+    return db.enabled, db.fishing, preview ~= nil, cast ~= nil, db.pending ~= nil
+end
+
+function Mix.Current()
+    return db.pending or capture()
+end
+
+function Mix.Save(preset)
+    if not Mix.StopPreview() then return false end
+    if db.pending and not cast then say("Try /castmix restore before saving.") return false end
+    db.fishing = preset
+    db.enabled = true
+    warned = nil
+    if not conflict() then
+        say(cast and "Preset saved for your next cast." or "Casting preset saved. Switching on.")
     end
-    say(label .. "  " .. table.concat(parts, ", "))
+    Mix.Refresh()
+    return true
+end
+
+function Mix.Toggle(on)
+    if not Mix.StopPreview() then return end
+    if on == nil then on = not db.enabled end
+    if on and not db.fishing then
+        say("Save your casting preset to enable CastMix.")
+        Mix.Open()
+        return
+    end
+    if on and db.pending and not cast then say("Try /castmix restore first.") return end
+    db.enabled = on
+    warned = nil
+    if not on then
+        restore()
+        say("Switching off. Preset kept.")
+    elseif not conflict() then
+        say("Switching on for your next cast.")
+    end
+    Mix.Refresh()
 end
 
 SLASH_CASTMIX1 = "/castmix"
 SlashCmdList.CASTMIX = function(message)
     local cmd = message:lower():match("^%s*(.-)%s*$")
-    if cmd == "off" then
-        db.enabled = false
-        restore()
-        say("Automatic switching off. Presets kept.")
+    if cmd == "off" or cmd == "on" then
+        Mix.Toggle(cmd == "on")
     elseif cmd == "restore" then
-        if not db.pending then db.pending = db.regular end
-        if not db.pending then say("No regular preset saved.")
-        elseif restore() then say("Restored sound settings.") end
-    elseif cmd == "regular" or cmd == "fishing" then
-        if cast or db.pending then say("Finish fishing and restore sound before saving.") return end
-        warned = nil
-        if conflict() then return end
-        if cmd == "fishing" and not db.regular then say("Save your normal sound with /castmix regular first.") return end
+        preview = nil
+        if not db.pending then say("No temporary audio to restore.")
+        elseif restore() then say("Restored your previous sound settings.") end
+        Mix.Refresh()
+    elseif cmd == "fishing" then
+        if cast or db.pending then say("Finish your cast or preview first.") return end
         local p = capture()
-        if not p then say("Could not read the sound sliders. Presets unchanged.") return end
-        db[cmd] = p
-        if cmd == "regular" then
-            db.live = false
-            describe("Saved regular", p)
-            if not db.fishing then say("Set your fishing sound, then type /castmix fishing.") end
-        else
-            describe("Saved fishing", p)
-            db.pending = db.regular
-            if restore() then
-                db.enabled = true
-                say("Regular sound restored. Automatic switching on.")
-            end
-        end
-    elseif cmd == "on" or cmd == "live" or cmd == "fixed" then
-        if not db.fishing or not db.regular then say("Save both presets first.") return end
-        if db.pending then say("Finish the cast or use /castmix restore first.") return end
-        warned = nil
-        if conflict() then return end
-        if cmd ~= "on" then db.live = cmd == "live" end
-        db.enabled = true
-        say(db.live and "On. Each cast returns to your pre-cast sound." or "On. Each cast returns to the saved regular preset.")
+        if p then Mix.Save(p) else say("Could not read your sound settings.") end
     else
-        say((db.enabled and "On" or "Off") .. (db.live and " / live return" or " / fixed return"))
-        describe("Regular", db.regular)
-        describe("Fishing", db.fishing)
-        say("Save current sound with /castmix regular, then /castmix fishing. Other commands: live, fixed, off, on, restore.")
-        warned = nil
-        conflict()
+        Mix.Open()
     end
 end
 
@@ -181,7 +226,11 @@ frame:SetScript("OnEvent", function(_, event, unit, guid, id)
     if event == "PLAYER_LOGIN" then
         CastMixDB = CastMixDB or {}
         db = CastMixDB
-        restore()
+        -- Keep the 1.0 casting preset and any outstanding recovery, but
+        -- never fall back to the obsolete fixed mix on a future cast.
+        db.regular, db.live = nil, nil
+        Mix.Init(db)
+        finish()
     elseif not db then
         return
     elseif event == "PLAYER_LOGOUT" or event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_DEAD" then

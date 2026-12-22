@@ -1,8 +1,29 @@
 # CastMix
 
-CastMix saves two sound presets for **WoW Forever** and switches between them when you cast Fishing. Make the splash easier to hear by turning down music and ambience while keeping Master low. When you reel in or cancel, CastMix restores your usual mix.
+CastMix gives you one sound preset for fishing in **WoW Forever**. When you cast, it remembers your current sound settings and applies the preset. Reeling in, moving or canceling restores the settings you had just before that cast.
 
-It works on its own or alongside [The Fishing Log](https://www.curseforge.com/wow/addons/the-fishing-log). It uses WoW's sound controls and never edits another addon's settings. The splash shares the Sound Effects channel with other game sounds.
+For example, you can lower music and ambience to hear the splash while keeping Master at a comfortable level. The splash shares the Sound Effects channel with other game sounds.
+
+## Minimap controls
+
+| On the fish icon | Action |
+| --- | --- |
+| Left-click | Open the casting preset editor. You can also type `/castmix`. |
+| Right-click | Enable or disable switching. Disabling during a cast immediately restores your sound. |
+| Drag | Move the icon around the minimap. CastMix remembers its position. |
+
+The icon turns gray while switching is disabled or paused. Hover over it to check its status.
+
+## Set up your casting preset
+
+1. Open the editor. It starts with your current sound settings the first time and your saved preset after that.
+2. Adjust Master, Sound Effects, Music, Ambience and Dialog. The checkboxes control each channel, background sound and error speech. Editing leaves your actual sound alone.
+3. Click **Preview (5s)** to listen. Your previous mix returns after five seconds, or immediately if you stop the preview, edit a control or close the window. Casting ends a preview before applying the saved preset.
+4. Click **Save & enable**. Cast once, then move to cancel and check that your sound returns.
+
+**Copy current** replaces the draft with your current settings. During a cast it uses the sound from before that cast. Closing the editor without saving discards your edits. The enable/disable button works immediately.
+
+The preset is account-wide and can unmute sound, so start at comfortable levels. Changes made to WoW's audio during a cast are temporary. Changes between casts are remembered automatically on the next cast.
 
 ## Install
 
@@ -12,34 +33,25 @@ It works on its own or alongside [The Fishing Log](https://www.curseforge.com/wo
 
 If you use The Fishing Log, open **Fishing** in `/tfl settings`. Turn off **Louder splash** and **Mute music while you hold a fishing pole**. CastMix pauses when it detects either setting in The Fishing Log 1.4.2. Disable similar sound controls in other fishing addons as well.
 
-## Save your presets
-
-Set up both mixes **between casts**. Use WoW's sound options or the sliders on The Fishing Log's board.
-
-1. Set your normal sound, close the options and type `/castmix regular`.
-2. Set the sound you want while fishing, close the options and type `/castmix fishing`. Your regular sound returns immediately and automatic switching turns on.
-3. Cast Fishing and move to cancel. Check that your normal sound returns. Try a catch next.
-
-Presets are account-wide. They include Master, Sound Effects, Music, Ambience and Dialog volumes and their on/off switches, plus background audio and error speech when available. A saved preset can unmute sound. Start at comfortable levels. Edits made during a cast are temporary.
-
 ## Commands
 
 | Command | Effect |
 | --- | --- |
-| `/castmix` | Show status and saved volume levels. |
-| `/castmix regular` | Save the current sound as regular and select fixed return. |
-| `/castmix fishing` | Save the current sound as fishing, restore regular and enable switching. |
-| `/castmix live` | Return to the sound you had just before each cast. Useful if you adjust volume often. |
-| `/castmix fixed` | Return to the saved regular preset after each cast. This is the default. |
-| `/castmix off` | Pause switching and restore sound if a cast is active. |
-| `/castmix on` | Resume switching with the selected return mode. |
-| `/castmix restore` | Apply the pending return mix or the saved regular preset. |
+| `/castmix` | Edit the casting preset. |
+| `/castmix off` | Disable switching and restore temporary audio. |
+| `/castmix on` | Enable the saved preset. |
+| `/castmix fishing` | Save current WoW audio as the casting preset and enable it. |
+| `/castmix restore` | Retry an outstanding restore. Does nothing if no temporary mix is active. |
 
-If audio gets stuck, stop fishing and use `/castmix restore` out of combat. After a hard crash, WoW may have saved audio changes before saving the presets. In that case, check the sliders before casting again.
+## Upgrading from 1.0
+
+Replace the addon folder while WoW is closed. CastMix keeps your existing fishing preset and enabled state. The old regular preset and fixed mode are retired. No second preset is needed.
+
+If audio gets stuck, finish fishing and use `/castmix restore` out of combat. A hard crash can prevent WoW from writing the pre-cast settings to disk. Check your sound sliders after a crash.
 
 ## Development
 
-Targets WoW Forever 1.60.1 (interface 16001). Run `lua tests/test.lua` from the repository root using Lua 5.1. The tests simulate WoW events and sound controls. In-game testing is pending.
+Targets WoW Forever 1.60.1 (interface 16001). Run `lua tests/test.lua` from the repository root using Lua 5.1. The tests simulate WoW events, sound controls, editor interactions and minimap clicks. In-game testing is pending.
 
 ## License
 
